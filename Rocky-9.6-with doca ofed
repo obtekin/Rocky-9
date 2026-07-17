@@ -1,0 +1,79 @@
+
+kernel-modules-core-5.14.0-570.17.1.el9_6.x86_64
+kernel-core-5.14.0-570.17.1.el9_6.x86_64
+kernel-modules-5.14.0-570.17.1.el9_6.x86_64
+kernel-5.14.0-570.17.1.el9_6.x86_64
+kernel-srpm-macros-1.0-14.el9.noarch
+kernel-devel-5.14.0-570.17.1.el9_6.x86_64
+kernel-rpm-macros-185-13.el9.noarch
+kernel-modules-core-5.14.0-570.58.1.el9_6.x86_64
+kernel-core-5.14.0-570.58.1.el9_6.x86_64
+kernel-modules-5.14.0-570.58.1.el9_6.x86_64
+kernel-devel-5.14.0-570.58.1.el9_6.x86_64
+kernel-devel-matched-5.14.0-570.58.1.el9_6.x86_64
+kernel-modules-extra-5.14.0-570.58.1.el9_6.x86_64
+kernel-headers-5.14.0-570.58.1.el9_6.x86_64
+kernel-tools-libs-5.14.0-570.58.1.el9_6.x86_64
+kernel-tools-5.14.0-570.58.1.el9_6.x86_64
+kernel-5.14.0-570.58.1.el9_6.x86_64
+mlnx-ofa_kernel-source-25.10-OFED.25.10.2.4.1.1.el9.x86_64
+mlnx-ofa_kernel-dkms-25.10-OFED.25.10.2.4.1.1.el9.x86_64
+mlnx-ofa_kernel-25.10-OFED.25.10.2.4.1.1.el9.x86_64
+kernel-mft-dkms-4.34.1-18.x86_64
+
+systemctl disable --now firewalld
+sed -i 's/SELINUX=enabled/SELINUX=disabled/' /etc/selinux/config
+setenforce permissive
+dnf config-manager --set-enabled crb
+
+dnf -y install 'dnf-command(versionlock)'
+dnf -y versionlock kernel-5.14.0-570.58.1.el9_6.*
+dnf -y versionlock kernel-devel-5.14.0-570.58.1.el9_6.*
+dnf -y versionlock kernel-headers-5.14.0-570.58.1.el9_6.*
+dnf -y versionlock kernel-core-5.14.0-570.58.1.el9_6.*
+dnf -y versionlock kernel-modules-5.14.0-570.58.1.el9_6.*
+dnf -y versionlock kernel-tools-libs-5.14.0-570.58.1.el9_6.*
+dnf -y versionlock kernel-tools-5.14.0-570.58.1.el9_6.*
+
+mkdir backup
+cp /etc/yum.repos.d/* backup/
+
+sed -i 's|#baseurl=http://dl.rockylinux.org/\$contentdir/\$releasever/BaseOS/\$basearch/os/|baseurl=http://dl.rockylinux.org/vault/rocky/9.6/BaseOS/x86_64/os|' /etc/yum.repos.d/rocky.repo
+sed -i 's|#baseurl=http://dl.rockylinux.org/\$contentdir/\$releasever/AppStream/\$basearch/os/|baseurl=http://dl.rockylinux.org/vault/rocky/9.6/AppStream/x86_64/os/|' /etc/yum.repos.d/rocky.repo
+sed -i 's|#baseurl=http://dl.rockylinux.org/\$contentdir/\$releasever/CRB/\$basearch/os/|baseurl=http://dl.rockylinux.org/vault/rocky/9.6/CRB/x86_64/os/|' /etc/yum.repos.d/rocky.repo
+sed -i 's/mirrorlist=/#mirrorlist=/' /etc/yum.repos.d/rocky.repo
+
+
+dnf -y remove iwl*
+dnf -y update
+dnf remove kernel-core-5.14.0-570.17.1.el9_6.x86_64
+dnf -y install nano wget bash-completion colord pciutils net-tools
+dnf -y install kernel-rpm-macros kernel-devel autoconf automake libtool patch rpm-build lsof tk tcl
+mv /etc/init.d /etc/init.d.back
+dnf -y install chkconfig
+mv /etc/init.d.back/* /etc/init.d/
+rmdir /etc/init.d.back
+
+dnf install https://dl.fedoraproject.org/pub/epel/epel-release-latest-9.noarch.rpm
+dnf -y install kernel-devel kernel-devel-matched kernel-headers kernel-modules-extra kernel-tools
+dnf -y install dkms
+
+# IBVerbs
+#dnf install -y rdma-core libibverbs-utils infiniband-diags perftest
+
+echo "[doca]
+name=DOCA Online Repo
+baseurl=https://linux.mellanox.com/public/repo/doca/3.2.2/rhel9/x86_64/
+enabled=1
+gpgcheck=0" > /etc/yum.repos.d/doca.repo
+
+dnf clean all
+dnf makecache
+
+dnf -y install mlnx-tools libibverbs mlnx-ofa_kernel kmod-mlnx-ofa_kernel mlnx-ofa_kernel-devel kmod-kernel-mft-mlnx mlnxofed-docs rdma-core libibverbs-utils librdmacm infiniband-diags rdma-core-devel librdmacm-utils mlnx-ethtool mlnx-iproute2 mlnx-fw-updater
+
+# Remove the pre-compiled module that is causing the mismatch
+dnf remove -y kmod-mlnx-ofa_kernel
+
+# Install the DKMS version which compiles on-the-fly
+dnf install -y mlnx-ofa_kernel-dkms
